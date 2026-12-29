@@ -78,7 +78,7 @@ pillow-heif
 psycopg
 pymongo
 python-dateutil
-pyxform==3.0.0
+pyxform==5.0.0
 psutil
 requests
 regex
