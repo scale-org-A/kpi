@@ -1,0 +1,44 @@
+@use 'scss/colors';
+
+.mediaWrapper {
+  border-radius: var(--mantine-radius-default);
+  background-color: var(--mantine-color-white);
+
+  &.mediaWrapperDeleted {
+    padding: 14px;
+  }
+
+  &.mediaWrapperAudio {
+    // right padding is for the audio player to appear centered
+    padding: 20px #{20px + 12px} 14px 20px;
+  }
+
+  &.mediaWrapperVideo {
+    overflow: hidden;
+  }
+
+  &.mediaWrapperImage {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 20px 20px;
+  }
+}
+
+.imagePreviewButton {
+  display: flex;
+  justify-content: center;
+  cursor: zoom-in;
+}
+
+.imagePreview {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+
+.videoPreview {
+  width: 100%;
+  object-fit: contain;
+}

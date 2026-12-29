@@ -1,0 +1,93 @@
+@media print {
+  body {
+    background: transparent !important;
+    overflow: visible !important;
+  }
+
+  body #kpiapp,
+  body .mdl-wrapper,
+  body .mdl-layout,
+  body .mdl-layout__content,
+  body .form-view,
+  body .report-view {
+    height: 100% !important;
+    width: 100% !important;
+    overflow: visible !important;
+    background: transparent !important;
+    margin: 0 !important;
+  }
+
+  body .mdl-layout {
+    display: block;
+    overflow: visible;
+    max-width: auto;
+  }
+
+  body .mdl-layout__content {
+    // Fixes Firefox one-page print bug
+    display: block;
+  }
+
+  body .k-drawer,
+  body .mdl-layout__header,
+  body .header-stretch-bg {
+    display: none;
+  }
+
+  body .form-view__reportButtons {
+    display: none;
+  }
+
+  body .report-view__chart {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  body a[href]::after,
+  body abbr[title]::after {
+    content: '';
+  }
+
+  body .form-view__row {
+    display: block;
+  }
+
+  body .form-view__cell {
+    width: auto;
+  }
+
+  body .report-view__chart {
+    page-break-inside: avoid;
+  }
+
+  body .report-view__itemContent table {
+    margin-left: 0%;
+    width: 100%;
+    page-break-inside: avoid;
+  }
+
+  body .report-view__item {
+    break-inside: avoid;
+  }
+
+  // Fix Chrome printing headers overlap bug
+  body thead {
+    display: table-row-group;
+  }
+
+  body .form-view.form-view--fullscreen {
+    position: static;
+  }
+}
+
+@media only screen {
+  .print-only {
+    display: none;
+  }
+}
+
+@media print {
+  .hide-on-print {
+    display: none !important;
+  }
+}

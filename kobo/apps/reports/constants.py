@@ -1,0 +1,2 @@
+SPECIFIC_REPORTS_KEY = 'specified'
+DEFAULT_REPORTS_KEY = 'default'

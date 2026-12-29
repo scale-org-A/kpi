@@ -1,0 +1,37 @@
+@font-face {
+  font-family: "{{name}}";
+  src: {{{fontSrc}}};
+  font-weight: normal;
+  font-style: normal;
+}
+
+{{selector}},
+[class^="{{prefix}}-"] {
+  font-family: "{{name}}";
+  font-style: normal;
+  font-weight: normal;
+}
+
+{{selector}}::before,
+[class^="{{prefix}}-"]::before,
+[class*=" {{prefix}}-"]::before {
+  font-family: "{{name}}" !important;
+  font-style: normal;
+  font-weight: normal;
+  speak: none;
+  display: inline-block;
+  text-decoration: inherit;
+  width: 1em;
+  text-align: center;
+  /* For safety - reset parent styles, that can break glyph codes */
+  font-variant: normal;
+  text-transform: none;
+  /* fix buttons height, for twitter bootstrap */
+  line-height: 1em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+{{#each codepoints}}
+.{{../prefix}}-{{@key}}::before {content: "\\{{codepoint this}}";}
+{{/each}}

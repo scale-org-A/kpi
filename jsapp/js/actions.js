@@ -1,0 +1,477 @@
+import alertify from 'alertifyjs'
+import Reflux from 'reflux'
+import { getErrorMessage, notify } from '#/utils'
+import libraryActions from './actions/library'
+import { permissionsActions } from './actions/permissions'
+import submissionsActions from './actions/submissions'
+import { dataInterface } from './dataInterface'
+import RefluxPromise from './libs/reflux-promise'
+
+// Configure Reflux
+Reflux.use(RefluxPromise(window.Promise))
+
+export const actions = {
+  permissions: permissionsActions,
+  library: libraryActions,
+  submissions: submissionsActions,
+}
+
+actions.resources = Reflux.createActions({
+  createImport: { children: ['completed', 'failed'] },
+  loadAsset: { children: ['completed', 'failed'] },
+  deployAsset: { children: ['completed'] },
+  setDeploymentActive: { children: ['completed', 'failed'] },
+  cloneAsset: { children: ['completed', 'failed'] },
+  deleteAsset: { children: ['completed', 'failed'] },
+  createResource: { asyncResult: true },
+  updateAsset: { asyncResult: true },
+  updateSubmissionValidationStatus: { children: ['completed', 'failed'] },
+  removeSubmissionValidationStatus: { children: ['completed', 'failed'] },
+  deleteSubmission: { children: ['completed', 'failed'] },
+  duplicateSubmission: { children: ['completed', 'failed'] },
+  refreshTableSubmissions: { children: ['completed', 'failed'] },
+  getAssetFiles: { children: ['completed', 'failed'] },
+})
+
+actions.hooks = Reflux.createActions({
+  getAll: { children: ['completed', 'failed'] },
+  add: { children: ['completed', 'failed'] },
+  update: { children: ['completed', 'failed'] },
+  delete: { children: ['completed', 'failed'] },
+  getLogs: { children: ['completed', 'failed'] },
+  retryLog: { children: ['completed', 'failed'] },
+  retryLogs: { children: ['completed', 'failed'] },
+})
+
+actions.misc = Reflux.createActions({
+  getUser: { children: ['completed', 'failed'] },
+})
+
+permissionsActions.assignAssetPermission.failed.listen(() => {
+  notify(t('Failed to update permissions'), 'error')
+})
+permissionsActions.removeAssetPermission.failed.listen(() => {
+  notify(t('Failed to remove permissions'), 'error')
+})
+permissionsActions.bulkSetAssetPermissions.failed.listen(() => {
+  notify(t('Failed to update permissions'), 'error')
+})
+// Both force a refresh, as the cached asset still has the old permissions. Orval mutations reach these through the
+// reflux bridge too.
+permissionsActions.assignAssetPermission.completed.listen((uid) => {
+  // needed to update publicShareSettings after enabling link sharing
+  actions.resources.loadAsset({ id: uid }, true)
+})
+permissionsActions.copyPermissionsFrom.completed.listen((sourceUid, targetUid) => {
+  actions.resources.loadAsset({ id: targetUid })
+})
+permissionsActions.removeAssetPermission.completed.listen((uid, isNonOwner) => {
+  // Avoid this call if a non-owner removed their own permissions as it will fail
+  if (!isNonOwner) {
+    // needed to update publicShareSettings after disabling link sharing
+    actions.resources.loadAsset({ id: uid }, true)
+  }
+})
+
+actions.misc.getUser.listen((userUrl) => {
+  dataInterface.getUser(userUrl).done(actions.misc.getUser.completed).fail(actions.misc.getUser.failed)
+})
+
+actions.resources.createImport.listen((params, onCompleted, onFailed) => {
+  dataInterface
+    .createImport(params)
+    .done((response) => {
+      actions.resources.createImport.completed(response)
+      if (typeof onCompleted === 'function') {
+        onCompleted(response)
+      }
+    })
+    .fail((response) => {
+      actions.resources.createImport.failed(response)
+      if (typeof onFailed === 'function') {
+        onFailed(response)
+      }
+    })
+})
+
+actions.resources.updateAsset.listen((uid, values, params = {}) => {
+  dataInterface
+    .patchAsset(uid, values)
+    .done((asset) => {
+      actions.resources.updateAsset.completed(asset)
+      if (typeof params.onComplete === 'function') {
+        params.onComplete(asset, uid, values)
+      }
+      notify(params.successMessage || t('successfully updated'))
+    })
+    .fail((resp) => {
+      actions.resources.updateAsset.failed(resp)
+      if (params.onFailed) {
+        params.onFailed(resp)
+      }
+    })
+})
+
+actions.resources.setDeploymentActive.listen((details, onComplete) => {
+  dataInterface
+    .setDeploymentActive(details)
+    .done((data) => {
+      actions.resources.setDeploymentActive.completed(data.asset)
+      if (typeof onComplete === 'function') {
+        onComplete(data)
+      }
+    })
+    .fail(actions.resources.setDeploymentActive.failed)
+})
+actions.resources.setDeploymentActive.completed.listen((result) => {
+  if (result.deployment__active) {
+    notify(t('Project unarchived successfully'))
+  } else {
+    notify(t('Project archived successfully'))
+  }
+})
+
+actions.resources.getAssetFiles.listen((assetId, fileType) => {
+  dataInterface
+    .getAssetFiles(assetId, fileType)
+    .done(actions.resources.getAssetFiles.completed)
+    .fail(actions.resources.getAssetFiles.failed)
+})
+
+actions.reports = Reflux.createActions({
+  setStyle: {
+    children: ['completed', 'failed'],
+  },
+  setCustom: {
+    children: ['completed', 'failed'],
+  },
+})
+
+actions.reports.setStyle.listen((assetId, details) => {
+  dataInterface
+    .patchAsset(assetId, { report_styles: details })
+    .done((asset) => {
+      actions.reports.setStyle.completed(asset)
+      actions.resources.updateAsset.completed(asset)
+    })
+    .fail(actions.reports.setStyle.failed)
+})
+
+actions.reports.setCustom.listen((assetId, details, crid) => {
+  dataInterface
+    .patchAsset(assetId, { report_custom: details })
+    .done((asset) => {
+      actions.reports.setCustom.completed(asset, crid)
+      actions.resources.updateAsset.completed(asset)
+    })
+    .fail(actions.reports.setCustom.failed)
+})
+
+actions.map = Reflux.createActions({
+  setMapStyles: {
+    children: ['started', 'completed', 'failed'],
+  },
+})
+
+/**
+ * Note: `started` callback returns parameters with wich the action was called
+ * @param {string} assetUid
+ * @param {object} mapStyles
+ */
+actions.map.setMapStyles.listen((assetUid, mapStyles) => {
+  dataInterface
+    .patchAsset(assetUid, { map_styles: mapStyles })
+    .done((asset) => {
+      actions.map.setMapStyles.completed(asset)
+      actions.resources.updateAsset.completed(asset)
+    })
+    .fail(actions.map.setMapStyles.failed)
+  actions.map.setMapStyles.started(assetUid, mapStyles)
+})
+
+actions.resources.createResource.listen((details) => {
+  dataInterface
+    .createResource(details)
+    .done((asset) => {
+      actions.resources.createResource.completed(asset)
+    })
+    .fail((...args) => {
+      actions.resources.createResource.failed(...args)
+    })
+})
+
+actions.resources.deleteAsset.listen((details, params = {}) => {
+  dataInterface
+    .deleteAsset(details)
+    .done(() => {
+      actions.resources.deleteAsset.completed(details)
+      if (typeof params.onComplete === 'function') {
+        params.onComplete(details)
+      }
+    })
+    .fail((err) => {
+      actions.resources.deleteAsset.failed(details)
+      alertify.alert(t('Unable to delete asset!'), `<p>${t('Error details:')}</p>${getErrorMessage(err)}`)
+      if (typeof params.onFail === 'function') {
+        params.onFail(err)
+      }
+    })
+})
+
+actions.resources.cloneAsset.listen((details, params = {}) => {
+  dataInterface
+    .cloneAsset(details)
+    .done((asset) => {
+      actions.resources.cloneAsset.completed(asset)
+      if (typeof params.onComplete === 'function') {
+        params.onComplete(asset)
+      }
+    })
+    .fail(actions.resources.cloneAsset.failed)
+})
+actions.resources.cloneAsset.failed.listen(() => {
+  notify(t('Could not create project!'), 'error')
+})
+
+const assetCache = {}
+
+actions.resources.loadAsset.listen((params, refresh = false) => {
+  // if we want to force-refresh the asset or if we don't have it cached, make an API call
+  if (refresh || !(params.id in assetCache)) {
+    // initialize the cache entry with an empty value, or evict stale cached entry for this asset
+    // we use a string instead of null/undefined to distinguish from null responses from the server, etc.
+    assetCache[params.id] = 'pending'
+    dataInterface
+      .getAsset(params)
+      .done((asset) => {
+        // save the fully loaded asset to the cache
+        assetCache[params.id] = asset
+        actions.resources.loadAsset.completed(asset)
+      })
+      .fail(actions.resources.loadAsset.failed)
+  } else if (assetCache[params.id] !== 'pending') {
+    // HACK: because some old pieces of code relied on the fact that loadAsset
+    // was always async, we add this timeout to mimick that functionality.
+    // Without it we were encountering bugs, as things were happening much
+    // earlier than anticipated.
+    setTimeout(() => {
+      // we have a cache entry, use that
+      actions.resources.loadAsset.completed(assetCache[params.id])
+    }, 0)
+  }
+  // the cache entry for this asset is currently loading, do nothing
+})
+
+// Without this, a cached `loadAsset` replays the asset as it was at the last GET, undoing any save made since. Every
+// asset mutation ends in this action, so it is the one place that can keep the cache current.
+actions.resources.updateAsset.completed.listen((asset) => {
+  if (asset?.uid) {
+    assetCache[asset.uid] = asset
+  }
+})
+
+actions.resources.updateSubmissionValidationStatus.listen((uid, sid, data) => {
+  dataInterface
+    .updateSubmissionValidationStatus(uid, sid, data)
+    .done((result) => {
+      actions.resources.updateSubmissionValidationStatus.completed(result, sid)
+    })
+    .fail((error) => {
+      console.error(error)
+      actions.resources.updateSubmissionValidationStatus.failed(error)
+    })
+})
+
+actions.resources.removeSubmissionValidationStatus.listen((uid, sid) => {
+  dataInterface
+    .removeSubmissionValidationStatus(uid, sid)
+    .done((result) => {
+      actions.resources.removeSubmissionValidationStatus.completed(result, sid)
+    })
+    .fail((error) => {
+      console.error(error)
+      actions.resources.removeSubmissionValidationStatus.failed(error)
+    })
+})
+
+actions.resources.deleteSubmission.listen((uid, sid) => {
+  dataInterface
+    .deleteSubmission(uid, sid)
+    .done(() => {
+      notify(t('submission deleted'))
+      actions.resources.deleteSubmission.completed(sid)
+      actions.resources.loadAsset({ id: uid })
+    })
+    .fail(() => {
+      notify.error(t('failed to delete submission'))
+      actions.resources.deleteSubmission.failed()
+    })
+})
+
+actions.resources.duplicateSubmission.listen((uid, sid, duplicatedSubmission) => {
+  dataInterface
+    .duplicateSubmission(uid, sid)
+    .done((response) => {
+      notify(t('Successfully duplicated submission'))
+      actions.resources.duplicateSubmission.completed(uid, response._id, duplicatedSubmission)
+      actions.resources.loadAsset({ id: uid })
+    })
+    .fail((response) => {
+      notify.error(t('Failed to duplicate submission'))
+      actions.resources.duplicateSubmission.failed(response)
+    })
+})
+
+actions.hooks.getAll.listen((assetUid, callbacks = {}) => {
+  dataInterface
+    .getHooks(assetUid)
+    .done((...args) => {
+      actions.hooks.getAll.completed(...args)
+      if (typeof callbacks.onComplete === 'function') {
+        callbacks.onComplete(...args)
+      }
+    })
+    .fail((...args) => {
+      actions.hooks.getAll.failed(...args)
+      if (typeof callbacks.onFail === 'function') {
+        callbacks.onFail(...args)
+      }
+    })
+})
+
+actions.hooks.add.listen((assetUid, data, callbacks = {}) => {
+  dataInterface
+    .addExternalService(assetUid, data)
+    .done((...args) => {
+      actions.hooks.getAll(assetUid)
+      actions.hooks.add.completed(...args)
+      if (typeof callbacks.onComplete === 'function') {
+        callbacks.onComplete(...args)
+      }
+    })
+    .fail((...args) => {
+      actions.hooks.add.failed(...args)
+      if (typeof callbacks.onFail === 'function') {
+        callbacks.onFail(...args)
+      }
+    })
+})
+actions.hooks.add.completed.listen((response) => {
+  notify(t('REST Service added successfully'))
+})
+actions.hooks.add.failed.listen((response) => {
+  notify(t('Failed adding REST Service'), 'error')
+})
+
+actions.hooks.update.listen((assetUid, hookUid, data, callbacks = {}) => {
+  dataInterface
+    .updateExternalService(assetUid, hookUid, data)
+    .done((...args) => {
+      actions.hooks.getAll(assetUid)
+      actions.hooks.update.completed(...args)
+      if (typeof callbacks.onComplete === 'function') {
+        callbacks.onComplete(...args)
+      }
+    })
+    .fail((...args) => {
+      actions.hooks.update.failed(...args)
+      if (typeof callbacks.onFail === 'function') {
+        callbacks.onFail(...args)
+      }
+    })
+})
+actions.hooks.update.completed.listen(() => {
+  notify(t('REST Service updated successfully'))
+})
+actions.hooks.update.failed.listen(() => {
+  notify.error(t('Failed saving REST Service'))
+})
+
+actions.hooks.delete.listen((assetUid, hookUid, callbacks = {}) => {
+  dataInterface
+    .deleteExternalService(assetUid, hookUid)
+    .done((...args) => {
+      actions.hooks.getAll(assetUid)
+      actions.hooks.delete.completed(...args)
+      if (typeof callbacks.onComplete === 'function') {
+        callbacks.onComplete(...args)
+      }
+    })
+    .fail((...args) => {
+      actions.hooks.delete.failed(...args)
+      if (typeof callbacks.onFail === 'function') {
+        callbacks.onFail(...args)
+      }
+    })
+})
+actions.hooks.delete.completed.listen((response) => {
+  notify(t('REST Service deleted permanently'))
+})
+actions.hooks.delete.failed.listen((response) => {
+  notify(t('Could not delete REST Service'), 'error')
+})
+
+actions.hooks.getLogs.listen((assetUid, hookUid, callbacks = {}) => {
+  dataInterface
+    .getHookLogs(assetUid, hookUid)
+    .done((...args) => {
+      actions.hooks.getLogs.completed(...args)
+      if (typeof callbacks.onComplete === 'function') {
+        callbacks.onComplete(...args)
+      }
+    })
+    .fail((...args) => {
+      actions.hooks.getLogs.failed(...args)
+      if (typeof callbacks.onFail === 'function') {
+        callbacks.onFail(...args)
+      }
+    })
+})
+
+actions.hooks.retryLog.listen((assetUid, hookUid, lid, callbacks = {}) => {
+  dataInterface
+    .retryExternalServiceLog(assetUid, hookUid, lid)
+    .done((...args) => {
+      actions.hooks.getLogs(assetUid, hookUid)
+      actions.hooks.retryLog.completed(...args)
+      if (typeof callbacks.onComplete === 'function') {
+        callbacks.onComplete(...args)
+      }
+    })
+    .fail((...args) => {
+      actions.hooks.retryLog.failed(...args)
+      if (typeof callbacks.onFail === 'function') {
+        callbacks.onFail(...args)
+      }
+    })
+})
+actions.hooks.retryLog.completed.listen((response) => {
+  notify(t('Submission retry requested successfully'))
+})
+actions.hooks.retryLog.failed.listen((response) => {
+  notify(t('Submission retry request failed'), 'error')
+})
+
+actions.hooks.retryLogs.listen((assetUid, hookUid, callbacks = {}) => {
+  dataInterface
+    .retryExternalServiceLogs(assetUid, hookUid)
+    .done((...args) => {
+      actions.hooks.retryLogs.completed(...args)
+      if (typeof callbacks.onComplete === 'function') {
+        callbacks.onComplete(...args)
+      }
+    })
+    .fail((...args) => {
+      actions.hooks.getLogs(assetUid, hookUid)
+      actions.hooks.retryLogs.failed(...args)
+      if (typeof callbacks.onFail === 'function') {
+        callbacks.onFail(...args)
+      }
+    })
+})
+actions.hooks.retryLogs.completed.listen((response) => {
+  notify(response.detail, 'warning')
+})
+actions.hooks.retryLogs.failed.listen((response) => {
+  notify(t('Retrying all submissions failed'), 'error')
+})

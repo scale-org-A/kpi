@@ -1,0 +1,122 @@
+# File for use with `pip-compile`; see https://github.com/nvie/pip-tools
+# https://github.com/bndr/pipreqs is a handy utility, too.
+
+# formpack
+git+https://github.com/kobotoolbox/formpack.git@8b899b276d33dfc8485c65ff48e8da1454de3128#egg=formpack
+
+# More up-to-date version of django-digest than PyPI seems to have.
+# Also, python-digest is an unlisted dependency thereof.
+git+https://github.com/dimagi/python-digest@9c77ff12e7d7fedf792b25fddd7f443e1d02206f#egg=python_digest
+git+https://github.com/kobotoolbox/django-digest@a417e901c55d7c0aee89e2aab719975f45dbec4e#egg=django_digest
+
+# ssrf protect
+git+https://github.com/kobotoolbox/ssrf-protect@9b97d3f0fd8f737a38dd7a6b64efeffc03ab3cdd#egg=ssrf_protect
+
+# django-dont-vary-on
+# using a fork for django > 1.1.0 compatibility
+git+https://github.com/trevoriancox/django-dont-vary-on.git@01a804122b7ddcdc22f50b40993f91c27b03bef6#egg=django-dont-vary-on
+
+# Regular PyPI packages
+Django>=5.2,<5.3
+Markdown
+Pygments
+amqp
+aws_bedrock_token_generator
+billiard
+celery
+celery[redis]
+dict2xml
+dj-static
+dj-stripe>=2.10,<2.11
+stripe
+django-allauth>=65.21.0
+django-allauth[mfa]
+django-braces
+django-celery-beat
+django-constance>=4,<5
+django-cors-headers
+django-csp
+django-environ
+django-filter
+django-import-export
+django-import-export-celery
+django-extensions
+django-oauth-toolkit>=3.4.1
+django-organizations
+django-redis
+django-storages[azure,boto3]
+django-amazon-ses
+django-webpack-loader
+django-loginas
+django-markdownx
+django-prometheus
+django-taggit
+django-private-storage
+djangorestframework
+djangorestframework-xml
+django-redis-sessions
+django-request-cache
+drf-extensions
+flower
+future
+geojson-rewind
+google-api-python-client
+google-cloud-speech
+google-cloud-storage
+google-cloud-translate
+google-genai
+jsonfield
+jsonschema
+kombu
+lxml
+more-itertools
+oauthlib<4.0.1  # 4.0.1 breaks the device flow of django-oauth-toolkit<3.4.2
+objgraph
+openai
+openpyxl
+pillow-heif
+psycopg
+pymongo
+python-dateutil
+pyxform==3.0.0
+psutil
+requests
+regex
+responses
+shortuuid
+simplekml
+sqlparse
+static3
+tabulate
+ua-parser
+uWSGI
+Werkzeug
+xlrd
+xlwt
+xlutils
+XlsxWriter
+
+# These packages allow `requests` to support SNI
+pyopenssl
+ndg-httpsclient
+pyasn1
+
+# MFA
+# (django-trench removed; using django-allauth[mfa])
+
+# JWT — used by allauth's socialaccount OIDC/microsoft providers to validate
+# id_tokens. Was pulled in transitively via django-trench; declared directly
+# now that trench is gone.
+pyjwt
+
+# Sentry
+sentry-sdk
+
+# Kobocat
+modilabs-python-utils
+djangorestframework-csv
+djangorestframework-jsonp
+pandas
+
+# Api Documentation
+drf-spectacular

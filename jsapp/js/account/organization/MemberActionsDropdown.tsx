@@ -1,0 +1,207 @@
+import { type ReactNode, useState } from 'react'
+
+import subscriptionStore from '#/account/subscriptionStore'
+import { MemberRoleEnum } from '#/api/models/memberRoleEnum'
+import type { OrganizationOwnershipTransfer } from '#/api/models/organizationOwnershipTransfer'
+import { OrganizationOwnershipTransferStatusEnum } from '#/api/models/organizationOwnershipTransferStatusEnum'
+import {
+  useOrganizationsOwnershipTransfersCancelPartialUpdate,
+  useOrganizationsOwnershipTransfersCreate,
+  useOrganizationsOwnershipTransfersResendCreate,
+} from '#/api/react-query/user-team-organization-usage'
+import Menu from '#/components/common/Menu'
+import MenuItemWithDisabledReason from '#/components/common/MenuItemWithDisabledReason'
+import envStore from '#/envStore'
+import router from '#/router/router'
+import { ROUTES } from '#/router/routerConstants'
+import { useProfile } from '#/stores/useProfile'
+import { notify } from '#/utils'
+import MemberRemoveModal from './MemberRemoveModal'
+import { getSimpleMMOLabel } from './organization.utils'
+import { RequestOwnershipTransferModal } from './ownershipTransfer'
+
+interface MemberActionsDropdownProps {
+  target: ReactNode
+  targetUsername: string
+  targetFullName?: string | null
+  targetRole?: MemberRoleEnum | null
+  /** The target member's active ownership transfer, if any */
+  targetOwnershipTransfer?: OrganizationOwnershipTransfer | null
+  /** Some member of the team has an active ownership transfer */
+  teamHasActiveOwnershipTransfer?: boolean
+  orgName: string
+  orgId: string
+  /**
+   * The role of the currently logged in user, i.e. the role of the user that
+   * wants to do the actions (not the role of the target member).
+   */
+  currentUserRole: MemberRoleEnum
+}
+
+/**
+ * A dropdown with all actions that can be taken towards an organization member.
+ */
+export default function MemberActionsDropdown({
+  target,
+  targetUsername,
+  targetFullName,
+  targetRole,
+  orgName,
+  orgId,
+  currentUserRole,
+  targetOwnershipTransfer,
+  teamHasActiveOwnershipTransfer,
+}: MemberActionsDropdownProps) {
+  const profile = useProfile()
+  const [isRemoveModalVisible, setIsRemoveModalVisible] = useState(false)
+  const [isTransferOwnerVisible, setIsTransferOwnerVisible] = useState(false)
+  const transferMutation = useOrganizationsOwnershipTransfersCreate()
+  // Callbacks go on `mutate`, as hook options would replace the mutation defaults' callbacks
+  const resendMutation = useOrganizationsOwnershipTransfersResendCreate()
+  const cancelMutation = useOrganizationsOwnershipTransfersCancelPartialUpdate()
+  const isRespondingToTransfer = resendMutation.isPending || cancelMutation.isPending
+
+  // Accepted or in progress transfers can't be resent or cancelled anymore, but still block everything else
+  const isTransferPending = targetOwnershipTransfer?.status === OrganizationOwnershipTransferStatusEnum.pending
+
+  // Wait for session
+  if (!profile.currentLoggedAccount?.username) {
+    return null
+  }
+
+  // Should Not Happen™, but let's make it foolproof :) Members are not allowed
+  // to do anything here under any circumstances.
+  if (currentUserRole === MemberRoleEnum.member) {
+    return null
+  }
+
+  // If logged in user is an admin and tries to remove themselves, we need
+  // different UI - thus we check it here.
+  const isAdminRemovingSelf = Boolean(
+    targetUsername === profile.currentLoggedAccount?.username && currentUserRole === MemberRoleEnum.admin,
+  )
+
+  // Different button label when user is removing themselves
+  let removeButtonLabel = t('Remove')
+  if (isAdminRemovingSelf) {
+    const mmoLabel = getSimpleMMOLabel(envStore.data, subscriptionStore.activeSubscriptions[0], false, false)
+    removeButtonLabel = t('Leave ##TEAM_OR_ORGANIZATION##').replace('##TEAM_OR_ORGANIZATION##', mmoLabel)
+  }
+
+  const onRemovalConfirmation = () => {
+    setIsRemoveModalVisible(false)
+    if (isAdminRemovingSelf) {
+      // Redirect to account root after leaving the organization
+      router.navigate(ROUTES.ACCOUNT_ROOT)
+    }
+  }
+
+  function renderOwnerTransferItems() {
+    const transferInProgressReason = t('Team transfer in progress')
+
+    if (targetOwnershipTransfer && isTransferPending) {
+      const ids = { uidOrganization: orgId, uid: targetOwnershipTransfer.uid }
+      return (
+        <>
+          <Menu.Item
+            variant='light'
+            disabled={isRespondingToTransfer}
+            onClick={() =>
+              resendMutation.mutate(ids, { onSuccess: () => notify(t('Ownership transfer request resent')) })
+            }
+          >
+            {t('Resend request')}
+          </Menu.Item>
+          <Menu.Item
+            variant='danger'
+            disabled={isRespondingToTransfer}
+            onClick={() =>
+              cancelMutation.mutate(ids, { onSuccess: () => notify(t('Ownership transfer request cancelled')) })
+            }
+          >
+            {t('Cancel request')}
+          </Menu.Item>
+        </>
+      )
+    }
+
+    if (targetOwnershipTransfer) {
+      return (
+        <MenuItemWithDisabledReason disabledReason={transferInProgressReason}>
+          {t('Cancel request')}
+        </MenuItemWithDisabledReason>
+      )
+    }
+
+    if (targetRole !== MemberRoleEnum.admin) {
+      return null
+    }
+
+    if (teamHasActiveOwnershipTransfer) {
+      return (
+        <MenuItemWithDisabledReason disabledReason={transferInProgressReason}>
+          {t('Make owner')}
+        </MenuItemWithDisabledReason>
+      )
+    }
+
+    return (
+      <Menu.Item variant='light' onClick={() => setIsTransferOwnerVisible(true)}>
+        {t('Make owner')}
+      </Menu.Item>
+    )
+  }
+
+  const ownerTransferItems = currentUserRole === MemberRoleEnum.owner ? renderOwnerTransferItems() : null
+
+  return (
+    <>
+      {isRemoveModalVisible && (
+        <MemberRemoveModal
+          username={targetUsername}
+          isRemovingSelf={isAdminRemovingSelf}
+          onConfirmDone={onRemovalConfirmation}
+          onCancel={() => setIsRemoveModalVisible(false)}
+        />
+      )}
+
+      <RequestOwnershipTransferModal
+        username={targetUsername}
+        targetFullName={targetFullName}
+        orgName={orgName}
+        isModalOpen={isTransferOwnerVisible}
+        isSendingTransferRequest={transferMutation.isPending}
+        onCancel={() => setIsTransferOwnerVisible(false)}
+        onConfirm={(showBillingDetails) =>
+          transferMutation.mutate(
+            {
+              uidOrganization: orgId,
+              data: { recipient: targetUsername, billing_review_requested: showBillingDetails },
+            },
+            { onSuccess: () => setIsTransferOwnerVisible(false) },
+          )
+        }
+      />
+
+      <Menu offset={0} position='bottom-end'>
+        <Menu.Target>{target}</Menu.Target>
+
+        <Menu.Dropdown>
+          {ownerTransferItems && (
+            <>
+              {ownerTransferItems}
+              <Menu.Divider />
+            </>
+          )}
+          <Menu.Item
+            variant='danger'
+            onClick={() => setIsRemoveModalVisible(true)}
+            disabled={!!targetOwnershipTransfer}
+          >
+            {removeButtonLabel}
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    </>
+  )
+}

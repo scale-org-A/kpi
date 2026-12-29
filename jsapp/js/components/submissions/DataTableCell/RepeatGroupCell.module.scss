@@ -1,0 +1,30 @@
+@use 'scss/mixins';
+
+.cell {
+  @include mixins.textEllipsis;
+
+  width: 100%;
+  height: 100%;
+  align-content: center;
+
+  > * {
+    display: inline;
+  }
+}
+
+.cellWithAction {
+  @include mixins.centerRowFlex;
+  height: 100%;
+
+  .cell {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media print {
+  .cell {
+    // Avoid trimming data from cells
+    @include mixins.undoTextEllipsis;
+  }
+}

@@ -1,0 +1,185 @@
+@use "scss/colors";
+@use "scss/breakpoints";
+
+.uploadInstructions {
+  margin-bottom: 20px;
+  text-align: initial;
+}
+
+.modal {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+// The modal is a viewport-high column, so a step can scroll its fields and keep the footer in view
+.modalContent {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  // Steps without a scroll area scroll as a whole
+  overflow-y: auto;
+}
+
+.modal .scrollArea {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  // Takes over the body's side padding, so the scrollbar sits on the modal edge with a gap before the content.
+  // The 1px keeps the template rows' outer shadows from being clipped.
+  margin-inline: calc(-1 * var(--mb-padding));
+  padding: 1px var(--mb-padding);
+}
+
+.projectDetailsView {
+  margin-bottom: 30px;
+}
+
+.projectDetails .inputWrapper {
+  container: project-details / inline-size;
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  column-gap: 4%;
+
+  .input {
+    min-width: 75%; // Most rows are wide enough to get their own row,
+    flex: 1; // and when they do, they grow to occupy the full available width
+  }
+
+  // Even the last one: rows align at the bottom margin, so Sector and Country need equal ones
+  > .input {
+    margin-bottom: 15px;
+  }
+}
+
+// Sector and country pair up on one row, but only where each half is still wide enough
+// to show a country name or two. Inside the narrow project settings modal they stack.
+@container project-details (min-width: 700px) {
+  .projectDetails .inputWrapper {
+    .sector,
+    .country {
+      min-width: 40%;
+    }
+  }
+}
+
+.input {
+  &:not(:last-child) {
+    margin-bottom: 15px;
+  }
+
+  textarea {
+    overflow: hidden;
+    resize: none;
+    height: auto;
+  }
+}
+
+.inputInline {
+  display: inline-block;
+
+  &:not(:last-child) {
+    margin-bottom: 0;
+    margin-right: 20px;
+  }
+}
+
+.modalSubheader {
+  background: colors.$kobo-gray-200;
+  // Bleeds out to the edges of the Mantine modal body
+  padding: 20px var(--mb-padding);
+  margin-inline: calc(-1 * var(--mb-padding));
+  // The body has no top padding under a header, so there is nothing to pull up into
+  margin-top: 0;
+  margin-bottom: 20px;
+  color: colors.$kobo-gray-700;
+
+  i {
+    margin: 5px 10px 10px 3px;
+    font-size: 24px;
+    float: left;
+  }
+}
+
+$buttons-spacing: 10px;
+
+.sourceButtons {
+  margin: 0 auto;
+  max-width: 500px;
+
+  button {
+    display: inline-block;
+    vertical-align: top;
+    border: none;
+    background: colors.$kobo-gray-200;
+    border-radius: 6px;
+    color: colors.$kobo-gray-700;
+    cursor: pointer;
+    margin: 0.5 * $buttons-spacing;
+    padding: $buttons-spacing;
+    width: calc(50% - #{$buttons-spacing});
+    min-height: 120px;
+    box-shadow: 0 2px 4px 0 rgb(0 0 0 / 25%);
+
+    i {
+      display: block;
+      margin: 3px auto;
+      font-size: 34px;
+      color: currentcolor;
+    }
+
+    &:hover {
+      color: colors.$kobo-gray-800;
+      background-color: colors.$kobo-gray-300;
+    }
+
+    &:active {
+      // makes the shadow smaller and moves button down by small bit
+      // to make it look pressed-in
+      transform: translateY(1px);
+      box-shadow: 0 1px 3px 0 rgb(0 0 0 / 25%);
+    }
+  }
+}
+
+.modalFooter {
+  flex-shrink: 0;
+  margin-top: 20px;
+  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  gap: 10px;
+}
+
+.saveChanges {
+  text-align: right;
+  margin-bottom: 20px;
+}
+
+.importErrorMessage {
+  overflow-wrap: anywhere;
+}
+
+@media screen and (min-width: breakpoints.$b768) {
+  .modal {
+    min-width: 600px;
+    max-width: 750px;
+  }
+
+  .sourceButtons button {
+    margin: $buttons-spacing;
+    padding: 2 * $buttons-spacing;
+    width: calc(50% - #{2 * $buttons-spacing});
+  }
+}

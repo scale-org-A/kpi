@@ -1,0 +1,140 @@
+@use 'scss/colors';
+@use 'scss/variables';
+@use 'scss/breakpoints';
+@use 'scss/mixins';
+
+.report-view {
+  padding: 12px;
+}
+
+.report-view__limit-message {
+  @include mixins.centerRowFlex;
+  gap: 10px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.report-view__item {
+  border: 1px solid colors.$kobo-gray-300;
+  margin: 15px 0;
+  background: colors.$kobo-white;
+}
+
+.report-view__itemHeading {
+  padding: 10px 24px;
+  border-left: 5px solid colors.$kobo-teal;
+  border-bottom: 1px solid colors.$kobo-gray-300;
+  position: relative;
+
+  h2 {
+    margin: 0;
+    margin-right: 60px;
+    color: colors.$kobo-teal;
+    font-size: 16px;
+    font-weight: normal;
+    line-height: 1.35em;
+  }
+
+  .report-view__headingMeta {
+    opacity: 0.6;
+    font-size: 12px;
+    margin-right: 60px;
+
+    .type {
+      text-transform: uppercase;
+    }
+  }
+
+  .report-button__question-settings {
+    overflow: visible;
+    position: absolute;
+    right: 15px;
+    top: 6px;
+  }
+}
+
+.report-view__itemContent {
+  padding: 10px 24px;
+  position: relative;
+
+  table {
+    width: 100%;
+    border: 0;
+    margin: 20px 0;
+    border-spacing: 0;
+
+    thead th {
+      margin: 0;
+      padding: 8px;
+      background-color: colors.$kobo-gray-700;
+      color: colors.$kobo-white;
+      text-align: right;
+      font-weight: normal;
+      font-size: variables.$base-font-size;
+
+      &:first-child {
+        text-align: initial;
+      }
+    }
+
+    tbody tr td {
+      border-bottom: 1px solid colors.$kobo-gray-500;
+      padding: 8px;
+      text-align: right;
+
+      &:first-child {
+        text-align: initial;
+      }
+    }
+  }
+}
+
+.report-view__chart {
+  margin: 0 auto;
+  padding: 20px 50px;
+  max-width: 100% !important;
+  max-height: 350px !important;
+
+  canvas {
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 auto;
+  }
+}
+
+// report buttons
+.form-view__reportButtons {
+  @include mixins.centerRowFlex;
+  gap: 10px;
+
+  + .form-view__cell--iframe {
+    height: calc(100% - 60px);
+  }
+}
+
+.form-view__report-buttons-left {
+  @include mixins.centerRowFlex;
+  gap: 5px;
+  flex: 1;
+}
+
+.form-view__report-buttons-right {
+  @include mixins.centerRowFlex;
+}
+
+.custom-reports-selector {
+  max-width: 300px;
+}
+
+@include breakpoints.breakpoint(mediumAndUp) {
+  .report-view {
+    padding: 12px 40px;
+  }
+
+  .report-view__itemContent table {
+    width: 80%;
+    margin-left: 10%;
+  }
+}

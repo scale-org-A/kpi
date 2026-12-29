@@ -1,0 +1,88 @@
+@use 'scss/colors';
+
+$field-min-width: 14em;
+$fields-x-gap: 20px;
+$field-label-spacing: 5px;
+
+.root {
+  container-type: inline-size;
+  --fields-y-gap: 15px;
+
+  // Same as the auth forms' `Stack gap='sm'`
+  &[data-size='md'] {
+    --fields-y-gap: var(--mantine-spacing-sm);
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  flex-direction: row;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 0 20px;
+  width: 100%;
+
+  &:not(:last-child) {
+    margin-bottom: var(--fields-y-gap);
+  }
+
+  // This handles the issue of grouping the possibly not displayed items in
+  // a simple and elegant way - as opposed to adding more logic to the TSX file.
+  &:empty {
+    display: none;
+  }
+}
+
+.flexFields {
+  // Flexbox helps us maintain a wrapping layout when some fields may be
+  // customized or removed.
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: space-between;
+  align-items: flex-start; // better alignment when there's error feedback
+  gap: var(--fields-y-gap) $fields-x-gap;
+  margin-bottom: var(--fields-y-gap);
+
+  .field {
+    flex: 1;
+    // If there's enough room, let fields sit next to each other in pairs.
+    min-width: (max(40%, $field-min-width));
+  }
+
+  &:empty {
+    display: none;
+  }
+}
+
+// Once the fields stack one per row it has nothing to line up and becomes an empty row of its own, which reads as
+// a doubled gap.
+@container (width < calc(#{2 * $field-min-width} + #{$fields-x-gap})) {
+  .spacer {
+    display: none;
+  }
+
+  .field {
+    min-width: 100%;
+  }
+
+  .row.rowSocial > *:not(:last-child, :first-child) {
+    margin-bottom: $field-label-spacing;
+  }
+}
+
+.field {
+  width: 100%;
+  flex: 1;
+}
+
+.socialLabel,
+.checkboxLabel {
+  width: 100%;
+  color: colors.$kobo-gray-800;
+  // These stand in for a Mantine input label above a group of controls, so they
+  // match what an `md` field's label gets - see `INPUT_SIZE_TO_LABEL_SIZES` in theme/kobo/InputWrapper.ts.
+  font-size: var(--mantine-font-size-md);
+  margin-bottom: $field-label-spacing;
+  display: block;
+}

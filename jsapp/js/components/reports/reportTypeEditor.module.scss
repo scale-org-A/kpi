@@ -1,0 +1,56 @@
+@use 'scss/colors';
+@use 'scss/mixins';
+
+.style {
+  width: 140px;
+  min-height: 140px;
+  text-align: center;
+  background-size: auto 80px;
+  background-position: center 15px;
+  background-repeat: no-repeat;
+  border: 2px solid transparent;
+
+  &[data-name='vertical'] {
+    background-image: url('~../../../img/chart-vertical.svg');
+  }
+
+  &[data-name='horizontal'] {
+    background-image: url('~../../../img/chart-horizontal.svg');
+  }
+
+  &[data-name='donut'] {
+    background-image: url('~../../../img/chart-donut.svg');
+  }
+
+  &[data-name='area'] {
+    background-image: url('~../../../img/chart-area.svg');
+  }
+
+  &[data-name='pie'] {
+    background-image: url('~../../../img/chart-pie.svg');
+  }
+
+  &[data-name='line'] {
+    background-image: url('~../../../img/chart-line.svg');
+  }
+
+  &[data-name='polar'] {
+    background-image: url('~../../../img/chart-polar.svg');
+  }
+
+  &[data-name='radar'] {
+    background-image: url('~../../../img/chart-radar.svg');
+  }
+
+  &[data-checked] {
+    border-color: colors.$kobo-blue;
+  }
+
+  &:not([data-checked]):hover{
+    border-color: colors.$kobo-gray-400;
+  }
+}
+
+.styleLabel {
+  padding-top: 86px;
+}

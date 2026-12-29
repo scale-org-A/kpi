@@ -1,0 +1,85 @@
+// Kobo global palette of colors.
+// Legacy names with Figma values from `js/theme/kobo/colors.ts`. Numbers in names don't match Figma steps,
+// the comments do. Hex only, because Sass color functions can't read CSS variables.
+
+/*
+ * The Kobo neutral scale
+ */
+
+// (accessible) our black, very very rare, only use if necessary for contrast
+$kobo-gray-900: #1f232b; // gray/900
+
+// (accessible) active text, important text, text on background, top navigation
+// background
+$kobo-gray-800: #333a47; // gray/800
+
+// (accessible) default text, inactive text, options text, buttons text,
+// tabs text, notifications background, hover for popups and dropdowns
+$kobo-gray-700: #4c5561; // gray/700
+
+// (readable) clickable icons on hover
+$kobo-gray-600: #7f8692; // gray/500
+
+// icons default (clickable), arrows and indicators default
+$kobo-gray-500: #9aa0aa; // gray/400
+
+// inactive icons, some decorative icons
+$kobo-gray-400: #b6bbc3; // gray/300
+
+// scroll bars, table lines, dividers, background of clickable icons on hover
+// when also in a highlighted table row
+$kobo-gray-300: #d2d5da; // gray/200
+
+// default light background, icons on hover, sidebar menu, table headings, …
+$kobo-gray-200: #edeff2; // gray/100
+
+// table row highlight on hover
+$kobo-gray-100: #f7f8fa; // gray/50
+
+// white background
+$kobo-white: #fff; // white
+
+/*
+ * Primary colours & shades
+ */
+
+$kobo-dark-blue: #004d9b; // blue/700
+$kobo-hover-blue: #0062c7; // blue/600
+$kobo-blue: #0078f3; // blue/500
+$kobo-mid-blue: #99cbff; // blue/200
+$kobo-light-blue: #cce5ff; // blue/100
+$kobo-bg-blue: #e5f2ff; // blue/50
+
+$kobo-dark-teal: #036672; // teal/700
+$kobo-hover-teal: #047481; // teal/600
+$kobo-teal: #16bdca; // teal/400
+$kobo-mid-teal: #afecef; // teal/200
+$kobo-light-teal: #d5f5f6; // teal/100
+$kobo-bg-teal: #edfafa; // teal/50
+
+/*
+ * Secondary & tertiary colors
+ */
+
+// Storm and the purples have no Figma counterpart yet, so they keep their old values.
+$kobo-storm: hsl(224deg 33% 59%); // #7386b9
+$kobo-mid-storm: hsl(223deg 34% 79%); // #b8c2dc
+$kobo-light-storm: hsl(225deg 31% 95%); // #eef0f6 (previously $kobo-cloud)
+
+$kobo-purple: hsl(290deg 53% 65%); // #c577d5
+$kobo-violet: hsl(290deg 53% 85%); // #e6c5ed
+$kobo-pink: hsl(290deg 53% 93%); // #f4e5f7
+
+$kobo-dark-red: #991b1b; // red/700, danger buttons
+$kobo-red: #d92d20; // red/500, error text
+$kobo-mid-red: #f87171; // red/400
+$kobo-hover-red: #fecaca; // red/200
+$kobo-light-red: #fee2e2; // red/100
+
+$kobo-dark-amber: #703600; // amber/800
+$kobo-amber: #ffc166; // amber/300
+$kobo-light-amber: #ffebcc; // amber/100
+
+$kobo-dark-green: #008a00; // green/500
+$kobo-green: #99df99; // green/200
+$kobo-light-green: #e6f7e6; // green/50

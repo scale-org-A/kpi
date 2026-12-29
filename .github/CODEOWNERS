@@ -1,0 +1,95 @@
+## This is a comment.
+## Each line is a file pattern followed by one or more owners.
+## Last matching line wins.
+
+
+
+
+## Default owner for all missed files by more specific matches below.
+*                                   @kobotoolbox/frontend @kobotoolbox/backend
+
+
+################
+#### Global section.
+/.editorconfig                      @kobotoolbox/frontend
+/.git-blame-ignore-revs             @kobotoolbox/frontend
+/.gitattributes                     @kobotoolbox/frontend @kobotoolbox/backend
+/.gitignore                         @kobotoolbox/frontend @kobotoolbox/backend
+/dependabot.yml                     @kobotoolbox/frontend @kobotoolbox/backend
+/kpi.code-workspace                 @kobotoolbox/frontend
+/LICENSE                            @jnm @tinok
+
+## Translations
+/.gitmodules                        @kobotoolbox/frontend
+/.tx/                               @kobotoolbox/frontend
+
+
+################
+#### Frontend section.
+
+# Default owner
+/.storybook/                        @kobotoolbox/frontend
+/jsapp/                             @kobotoolbox/frontend
+/patches/                           @kobotoolbox/frontend
+/static/                            @kobotoolbox/frontend
+/test/                              @kobotoolbox/frontend
+/webpack/                           @kobotoolbox/frontend
+/.babelrc.json                      @kobotoolbox/frontend
+/.browserslistrc                    @kobotoolbox/frontend
+/.node-version                      @kobotoolbox/frontend
+/.nvmrc                             @kobotoolbox/frontend
+/.stylelintrc.js                    @kobotoolbox/frontend
+/.swcrc                             @kobotoolbox/frontend
+/.coffeelint.json                   @kobotoolbox/frontend
+/biome.jsonc                        @kobotoolbox/frontend
+/eslint.config.mjs                  @kobotoolbox/frontend
+/package-lock.json                  @kobotoolbox/frontend
+/package.json                       @kobotoolbox/frontend
+/tsconfig.json                      @kobotoolbox/frontend
+
+
+################
+#### Backend section
+
+# Default owner
+/dependencies/                      @kobotoolbox/backend
+/hub/                               @kobotoolbox/backend
+/kobo/                              @kobotoolbox/backend
+/kpi/                               @kobotoolbox/backend
+/.coveragerc                        @kobotoolbox/backend
+/.dockerignore                      @kobotoolbox/backend
+/format-python.sh                   @kobotoolbox/backend
+/manage.py                          @kobotoolbox/backend
+/pip-compile.sh                     @kobotoolbox/backend
+/pyproject.toml                     @kobotoolbox/backend
+
+# Django Static Templates, HTML, JS, CSS
+/kobo/apps/accounts/templates/      @kobotoolbox/frontend @kobotoolbox/backend
+/kpi/templates/                     @kobotoolbox/frontend @kobotoolbox/backend
+/kpi/static/css/                    @kobotoolbox/frontend
+_registration.scss                  @kobotoolbox/frontend
+
+
+################
+#### Infrastructure section
+
+/docker/                            @olive-KTB @kobotoolbox/backend
+/scripts/                           @olive-KTB @kobotoolbox/backend
+/scripts/eslintBiome.mjs            @kobotoolbox/frontend
+/scripts/*.js                       @kobotoolbox/frontend
+/.github/                           @olive-KTB @kobotoolbox/frontend @kobotoolbox/backend
+/.github/workflows/npm-test.yml     @kobotoolbox/frontend
+/.gitlab-ci.yml                     @olive-KTB
+/Dockerfile                         @olive-KTB @kobotoolbox/backend
+
+
+################
+#### Documentation section
+/CODING_STYLE_BE.md                 @noliveleger
+/CODING_STYLE_FE.md                 @jamesrkiger @magicznyleszek
+/CONTRIBUTING.md                    @jamesrkiger @magicznyleszek @noliveleger @Akuukis
+/README.md                          @jamesrkiger @jnm @magicznyleszek @noliveleger @Akuukis
+/.github/CODEOWNERS                 @jamesrkiger @jnm @noliveleger @magicznyleszek @Akuukis
+/.github/FUNDING.yml                @jamesrkiger @jnm @noliveleger @magicznyleszek
+/.github/ISSUE_TEMPLATE.md          @jamesrkiger @jnm @noliveleger @magicznyleszek @Akuukis
+/.github/PULL_REQUEST_TEMPLATE.md   @jamesrkiger @jnm @noliveleger @magicznyleszek @Akuukis

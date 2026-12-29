@@ -1,0 +1,48 @@
+{% load i18n %}
+{% load customize_email_content %}
+{% comment %}
+Plain-text alternative to `email_confirmation_signup_message.html`. Both offer the same section_one / section_two
+overrides to instance admins, and clients pick whichever they prefer.
+{% endcomment %}
+{% autoescape off %}
+{% with content='email_confirmation_signup_message'|email_template %}
+{% spaceless %}
+{% if content.section_one or content.section_one == '' %}
+{% convert_placeholders content.section_one activate_url user %}
+{% else %}
+{% blocktrans trimmed with first_name=user.first_name|default:user.username %}Hi {{ first_name }},{% endblocktrans %}
+
+{% blocktrans trimmed %}Welcome to KoboToolbox! To get started, please activate your account by clicking the link below:{% endblocktrans %}
+
+{{ activate_url }}
+
+{% blocktrans trimmed count hours=expire_hours %}For security reasons, this link will expire in {{ hours }} hour.{% plural %}For security reasons, this link will expire in {{ hours }} hours.{% endblocktrans %}
+
+{% endif %}
+{% endspaceless %}
+
+{% spaceless %}
+{% if content.section_two or content.section_two == '' %}
+{% convert_placeholders content.section_two activate_url user %}
+{% else %}
+{% blocktrans trimmed %}To get the most out of KoboToolbox, check out the following resources and join the community:{% endblocktrans %}
+
+{% blocktrans trimmed %}• Help Center: Find answers to your questions in our extensive library of support articles: https://support.kobotoolbox.org/{% endblocktrans %}
+
+{% blocktrans trimmed %}• Online Learning: For a comprehensive introduction to KoboToolbox, we offer the online self-paced KoboToolbox Essentials Course for free in English, French, and Spanish: https://academy.kobotoolbox.org/courses/essentials{% endblocktrans %}
+
+{% blocktrans trimmed %}• Community Forum: Engage with thousands of KoboToolbox users, ask questions, and find information about software updates in the KoboToolbox Forum: https://community.kobotoolbox.org/{% endblocktrans %}
+
+{% blocktrans trimmed %}• Support Services: We offer custom solutions and expert support for organizations, including training, project support, and dashboard development. Learn more: https://www.kobotoolbox.org/services/{% endblocktrans %}
+
+{% blocktrans trimmed %}Follow us on social media:{% endblocktrans %}
+{% blocktrans trimmed %}• LinkedIn: https://www.linkedin.com/company/kobotoolbox{% endblocktrans %}
+{% blocktrans trimmed %}• Facebook: https://www.facebook.com/kobotoolbox{% endblocktrans %}
+{% blocktrans trimmed %}• YouTube: https://www.youtube.com/kobotoolbox{% endblocktrans %}
+
+{% blocktrans trimmed %}Thanks for signing up!{% endblocktrans %}
+{% blocktrans trimmed %}The KoboToolbox Team{% endblocktrans %}
+{% endif %}
+{% endspaceless %}
+{% endwith %}
+{% endautoescape %}

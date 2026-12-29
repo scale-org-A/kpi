@@ -1,0 +1,252 @@
+import cx from 'classnames'
+import React from 'react'
+import { queryClient } from '#/api/queryClient'
+import { getOrganizationsRetrieveQueryKey } from '#/api/react-query/user-team-organization-usage'
+import Button from '#/components/common/ButtonNew'
+import MultiSelect from '#/components/common/MultiSelect'
+import Select from '#/components/common/Select'
+import TextInput from '#/components/common/TextInput'
+import Textarea from '#/components/common/Textarea'
+import ExtraProjectMetadataFields from '#/components/modalForms/ExtraProjectMetadataFields'
+import { userCan } from '#/components/permissions/utils'
+import { PROJECT_SETTINGS_CONTEXTS } from '#/constants'
+import type { AssetResponse } from '#/dataInterface'
+import envStore from '#/envStore'
+import profileStore from '#/stores/profile'
+import { addRequiredToLabel } from '#/textUtils'
+import styles from '../ProjectSettings.module.scss'
+import BackButton from '../components/BackButton'
+import { COLLECTS_PII_OPTIONS, type StepName } from '../constants'
+import type { ProjectSettingsContext, ProjectSettingsFields } from '../types'
+import { getFieldMetadata, getNameInputLabel } from '../utils'
+
+interface StepProjectDetailsProps {
+  context: ProjectSettingsContext
+  fields: ProjectSettingsFields
+  formAsset?: AssetResponse
+  isSubmitPending: boolean
+  hasFieldError: (fieldName: string) => boolean
+  onNameChange: (newValue: string) => void
+  onDescriptionChange: (newValue: string) => void
+  onAnyFieldChange: (fieldName: string, newFieldValue: string | string[] | null) => void
+  onSubmit: (evt: React.FormEvent<HTMLFormElement> | React.MouseEvent<HTMLButtonElement>) => void
+  onArchiveProject: (evt: React.MouseEvent<HTMLButtonElement>) => void
+  onUnarchiveProject: (evt: React.MouseEvent<HTMLButtonElement>) => void
+  onDeleteProject: (evt: React.MouseEvent<HTMLButtonElement>) => void
+  isArchivable: () => boolean
+  isArchived: () => boolean
+  previousStep: StepName | null
+  onBack: () => void
+  modalStyle: string | null
+}
+
+export default function StepProjectDetails({
+  context,
+  fields,
+  formAsset,
+  isSubmitPending,
+  hasFieldError,
+  onNameChange,
+  onDescriptionChange,
+  onAnyFieldChange,
+  onSubmit,
+  onArchiveProject,
+  onUnarchiveProject,
+  onDeleteProject,
+  isArchivable,
+  isArchived,
+  previousStep,
+  onBack,
+  modalStyle,
+}: StepProjectDetailsProps) {
+  const sectorField = getFieldMetadata('sector')
+  const sectors = envStore.data.sector_choices
+  const countryField = getFieldMetadata('country')
+  const countries = envStore.data.country_choices
+  const bothCountryAndSector = sectorField && countryField
+  const operationalPurposeField = getFieldMetadata('operational_purpose')
+  const operationalPurposes = envStore.data.operational_purpose_choices
+  const collectsPiiField = getFieldMetadata('collects_pii')
+  const descriptionField = getFieldMetadata('description')
+
+  // Check if user is in a Multi-Member Organization (MMO)
+  // MMO members should always see the delete button, even without delete_asset permission,
+  // so they can click it and see the error explaining why they can't delete
+  const isMMO = () => {
+    const account = profileStore.currentAccount
+    const orgUid = 'organization' in account ? account.organization?.uid : undefined
+    if (orgUid) {
+      const orgResponse = queryClient.getQueryData(getOrganizationsRetrieveQueryKey(orgUid)) as any
+      if (orgResponse?.status === 200 && orgResponse.data?.is_mmo) {
+        return true
+      }
+    }
+    return false
+  }
+
+  const userCanViewDeleteButton = isMMO() || userCan('delete_asset', formAsset)
+
+  return (
+    <form onSubmit={onSubmit} className={cx(styles.projectDetails, modalStyle ?? styles.projectDetailsView)}>
+      {context === PROJECT_SETTINGS_CONTEXTS.EXISTING && (
+        <div className={styles.saveChanges}>
+          <Button type='submit' size='lg' onClick={onSubmit}>
+            {t('Save Changes')}
+          </Button>
+        </div>
+      )}
+      <div className={cx(styles.inputWrapper, styles.scrollArea)}>
+        {/* Project Name */}
+        <div className={styles.input}>
+          <TextInput
+            value={fields.name}
+            onChange={(evt) => onNameChange(evt.currentTarget.value)}
+            error={hasFieldError('name') ? t('Please enter a title for your project!') : undefined}
+            label={addRequiredToLabel(getNameInputLabel(fields.name))}
+            placeholder={t('Enter title of project here')}
+          />
+        </div>
+
+        {/* Description */}
+        {descriptionField && (
+          <div className={styles.input}>
+            <Textarea
+              autosize
+              value={fields.description}
+              onChange={(evt) => onDescriptionChange(evt.currentTarget.value)}
+              error={hasFieldError('description') ? t('Please enter a description for your project') : undefined}
+              label={addRequiredToLabel(descriptionField.label, descriptionField.required)}
+              placeholder={t('Enter short description here')}
+            />
+          </div>
+        )}
+
+        {/* Sector */}
+        {sectorField && (
+          <div className={cx(styles.input, bothCountryAndSector ? styles.sector : null)}>
+            <Select
+              label={addRequiredToLabel(sectorField.label, sectorField.required)}
+              value={fields.sector}
+              onChange={(newValue) => onAnyFieldChange('sector', newValue)}
+              data={sectors}
+              placeholder={t('Select…')}
+              clearable
+              error={hasFieldError('sector') ? t('Please choose a sector') : undefined}
+            />
+          </div>
+        )}
+
+        {/* Country */}
+        {countryField && (
+          <div className={cx(styles.input, bothCountryAndSector ? styles.country : null)}>
+            <MultiSelect
+              label={addRequiredToLabel(countryField.label, countryField.required)}
+              value={fields.country ?? []}
+              onChange={(newValue) => onAnyFieldChange('country', newValue)}
+              data={countries}
+              placeholder={t('Select…')}
+              clearable
+              error={hasFieldError('country') ? t('Please select at least one country') : undefined}
+            />
+          </div>
+        )}
+
+        {/* Operational Purpose of Data */}
+        {operationalPurposeField && (
+          <div className={styles.input}>
+            <Select
+              label={addRequiredToLabel(operationalPurposeField.label, operationalPurposeField.required)}
+              value={fields.operational_purpose}
+              onChange={(newValue) => onAnyFieldChange('operational_purpose', newValue)}
+              data={operationalPurposes}
+              placeholder={t('Select…')}
+              clearable
+              error={
+                hasFieldError('operational_purpose')
+                  ? t('Please specify the operational purpose of your project')
+                  : undefined
+              }
+            />
+          </div>
+        )}
+
+        {/* Does this project collect personally identifiable information? */}
+        {collectsPiiField && (
+          <div className={styles.input}>
+            <Select
+              label={addRequiredToLabel(collectsPiiField.label, collectsPiiField.required)}
+              value={fields.collects_pii}
+              onChange={(newValue) => onAnyFieldChange('collects_pii', newValue)}
+              data={COLLECTS_PII_OPTIONS}
+              placeholder={t('Select…')}
+              clearable
+              error={
+                hasFieldError('collects_pii')
+                  ? t('Please indicate whether or not your project collects personally identifiable information')
+                  : undefined
+              }
+            />
+          </div>
+        )}
+
+        {/* Extra Project Metadata */}
+        <ExtraProjectMetadataFields
+          values={fields.extra_metadata_fields}
+          onChange={onAnyFieldChange}
+          hasFieldError={hasFieldError}
+          fieldClassName={styles.input}
+        />
+
+        {userCan('manage_asset', formAsset) && context === PROJECT_SETTINGS_CONTEXTS.EXISTING && (
+          <div className={styles.input}>
+            <div className={cx(styles.input, styles.inputInline)}>
+              {isArchived() && (
+                <Button variant='light' size='lg' onClick={onUnarchiveProject}>
+                  {t('Unarchive Project')}
+                </Button>
+              )}
+
+              {isArchivable() && (
+                <Button variant='light' size='lg' onClick={onArchiveProject}>
+                  {t('Archive Project')}
+                </Button>
+              )}
+            </div>
+
+            {isArchivable() && (
+              <div className={cx(styles.input, styles.inputInline)}>
+                {t('Archive project to stop accepting submissions.')}
+              </div>
+            )}
+            {isArchived() && (
+              <div className={cx(styles.input, styles.inputInline)}>
+                {t('Unarchive project to resume accepting submissions.')}
+              </div>
+            )}
+          </div>
+        )}
+
+        {userCanViewDeleteButton && context === PROJECT_SETTINGS_CONTEXTS.EXISTING && (
+          <div className={styles.input}>
+            <Button variant='danger' size='lg' onClick={onDeleteProject}>
+              {formAsset!.deployment__submission_count > 0 ? t('Delete Project and Data') : t('Delete Project')}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {(context === PROJECT_SETTINGS_CONTEXTS.NEW || context === PROJECT_SETTINGS_CONTEXTS.REPLACE) && (
+        <div className={styles.modalFooter}>
+          {/* Don't allow going back if asset already exist */}
+          {!formAsset && <BackButton previousStep={previousStep} isDisabled={isSubmitPending} onClick={onBack} />}
+
+          <Button type='submit' size='lg' onClick={onSubmit} disabled={isSubmitPending}>
+            {isSubmitPending && t('Please wait…')}
+            {!isSubmitPending && context === PROJECT_SETTINGS_CONTEXTS.NEW && t('Create project')}
+            {!isSubmitPending && context === PROJECT_SETTINGS_CONTEXTS.REPLACE && t('Save')}
+          </Button>
+        </div>
+      )}
+    </form>
+  )
+}

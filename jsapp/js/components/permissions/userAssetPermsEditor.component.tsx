@@ -1,0 +1,502 @@
+import { Checkbox } from '@mantine/core'
+import { cloneDeep } from 'lodash-es'
+import React from 'react'
+import { actions } from '#/actions'
+import assetStore from '#/assetStore'
+import { getSurveyFlatPaths } from '#/assetUtils'
+import ButtonNew from '#/components/common/ButtonNew'
+import Select from '#/components/common/Select'
+import TextInput from '#/components/common/TextInput'
+import AriaText from '#/components/common/ariaText'
+import type { ComboboxItem } from '#/components/common/select.types'
+import type { AssetResponse, PermissionBase, PermissionResponse } from '#/dataInterface'
+import userExistence from '#/users/userExistence.store'
+import { ANON_USERNAME, buildUserUrl } from '#/users/utils'
+import { notify, recordEntries } from '#/utils'
+import { CHECKBOX_DISABLED_SUFFIX, CHECKBOX_NAMES, CHECKBOX_PERM_PAIRS } from './permConstants'
+import type {
+  CheckboxNameAll,
+  CheckboxNamePartialByResponses,
+  CheckboxNamePartialByUsers,
+  PartialByUsersListName,
+  PermissionCodename,
+} from './permConstants'
+import { type PermsFormData, buildFormData, parseFormData } from './permParser'
+import type { AssignablePermsMap } from './sharingForm.component'
+import styles from './userAssetPermsEditor.module.scss'
+import {
+  EMPTY_EDITOR_STATE,
+  applyValidityRules,
+  getFormData,
+  isAssignable,
+  isPartialByResponsesValid,
+  isPartialByUsersValid,
+} from './userAssetPermsEditor.utils'
+import {
+  getContextualPermLabel,
+  getPartialByResponsesQuestionName,
+  getPartialByResponsesValueName,
+  getPartialByUsersListName,
+} from './utils'
+
+const PARTIAL_PLACEHOLDER = t('Enter usernames separated by comma')
+const USERNAMES_SEPARATOR = ','
+
+interface UserAssetPermsEditorProps {
+  asset: AssetResponse
+  /** Permissions user username (could be empty for new) */
+  username?: string
+  /** list of permissions (could be empty for new) */
+  permissions?: PermissionResponse[]
+  assignablePerms: AssignablePermsMap
+  /** List of permissions with exclusion of the asset owner permissions */
+  nonOwnerPerms: PermissionBase[]
+  /** Callback to be run when submit ends (success or failure) */
+  onSubmitEnd: (isSuccess: boolean) => void
+}
+
+/** Note that this bares a lot of similarities with `PermsFormData` interface */
+export interface UserAssetPermsEditorState extends PermsFormData {
+  isSubmitPending: boolean
+  // We need both `isEditingUsername` and `isCheckingUsername` to block sending
+  // permissions to Back end, when we're not sure if user exists.
+  isEditingUsername: boolean
+  isCheckingUsername: boolean
+  isUsernamePristine: boolean
+  // All the other properties for configuring the permission in the form are defined in `PermsFormData`
+  formViewDisabled: boolean
+  formEditDisabled: boolean
+  formManageDisabled: boolean
+  submissionsViewDisabled: boolean
+  submissionsViewPartialByUsersDisabled: boolean
+  submissionsViewPartialByResponsesDisabled: boolean
+  submissionsAddDisabled: boolean
+  submissionsEditDisabled: boolean
+  submissionsEditPartialByUsersDisabled: boolean
+  submissionsEditPartialByResponsesDisabled: boolean
+  submissionsValidateDisabled: boolean
+  submissionsValidatePartialByUsersDisabled: boolean
+  submissionsValidatePartialByResponsesDisabled: boolean
+  submissionsDeleteDisabled: boolean
+  submissionsDeletePartialByUsersDisabled: boolean
+  submissionsDeletePartialByResponsesDisabled: boolean
+}
+
+/**
+ * Form for adding new or changing existing permissions for surveys.
+ */
+export default class UserAssetPermsEditor extends React.Component<
+  UserAssetPermsEditorProps,
+  UserAssetPermsEditorState
+> {
+  constructor(props: UserAssetPermsEditorProps) {
+    super(props)
+
+    this.state = this.applyPropsData(cloneDeep(EMPTY_EDITOR_STATE))
+  }
+
+  /**
+   * A cached list of checked usernames; saves us some backend calls. It will
+   * be wiped as soon as the editor is closed, so it's a minor improvement.
+   *
+   * TODO: think about a better caching mechanism, probably added inside
+   * the `userExistence` store.
+   */
+  checkedUsernames: Map<string, boolean> = new Map()
+
+  private unlisteners: Function[] = []
+
+  /**
+   * Fills up form with provided user name and permissions (if applicable)
+   */
+  applyPropsData(baseState: UserAssetPermsEditorState) {
+    // Build form data from given existing permissions (e.g. when this component
+    // is being used to edit existing permissions)
+    const formData = buildFormData(this.props.permissions || [], this.props.username)
+
+    // Merge built form data with existing state (with defaults) and then apply
+    // validity rules (handles disabling and checking/unchecking properties
+    // based on implied/contradictory rules from `permConfig`).
+    return applyValidityRules(Object.assign(baseState, formData), this.props.assignablePerms)
+  }
+
+  componentDidMount() {
+    this.unlisteners.push(
+      actions.permissions.bulkSetAssetPermissions.completed.listen(this.onBulkSetAssetPermissionCompleted.bind(this)),
+      actions.permissions.bulkSetAssetPermissions.failed.listen(this.onBulkSetAssetPermissionFailed.bind(this)),
+    )
+  }
+
+  componentWillUnmount() {
+    this.unlisteners.forEach((clb) => {
+      clb()
+    })
+  }
+
+  onBulkSetAssetPermissionCompleted() {
+    this.setState({ isSubmitPending: false }, () => {
+      this.notifyParentAboutSubmitEnd(true)
+    })
+  }
+
+  onBulkSetAssetPermissionFailed() {
+    this.setState({ isSubmitPending: false }, () => {
+      this.notifyParentAboutSubmitEnd(false)
+    })
+  }
+
+  notifyParentAboutSubmitEnd(isSuccess: boolean) {
+    if (!this.state.isSubmitPending && typeof this.props.onSubmitEnd === 'function') {
+      this.props.onSubmitEnd(isSuccess)
+    }
+  }
+
+  /**
+   * Single callback for all checkboxes to keep the complex connections logic
+   * being up to date regardless which one changed.
+   */
+  onCheckboxChange(checkboxName: CheckboxNameAll, isChecked: boolean) {
+    let output = cloneDeep(this.state)
+    // Mark username as not pristine to make it clear the input needs to be filled in
+    output = Object.assign(output, { [checkboxName]: isChecked, isUsernamePristine: false })
+    this.setState(applyValidityRules(output, this.props.assignablePerms))
+  }
+
+  /**
+   * We need it just to update the input,
+   * the real work is handled by onUsernameChangeEnd.
+   */
+  onUsernameChange(username: string) {
+    this.setState({
+      username: username,
+      isEditingUsername: true,
+      isUsernamePristine: false,
+    })
+  }
+
+  /**
+   * Checks if username exist on the Back end, and clears input if doesn't.
+   */
+  async onUsernameChangeEnd() {
+    this.setState({ isEditingUsername: false, isUsernamePristine: false })
+
+    const usernameToCheck = this.state.username
+
+    // We don't check empty string.
+    if (usernameToCheck === '') {
+      return
+    }
+
+    // If we have previously checked, and user does exist, we do nothing :).
+    if (this.checkedUsernames.has(usernameToCheck) && this.checkedUsernames.get(usernameToCheck) === true) {
+      return
+    }
+
+    // If we have previously checked, and user doesn't exist, we notify and
+    // clear input
+    if (this.checkedUsernames.has(usernameToCheck) && this.checkedUsernames.get(usernameToCheck) === false) {
+      this.notifyUnknownUser(usernameToCheck)
+      this.setState({ username: '' })
+      return
+    }
+
+    // If we didn't check for user, we do it here (and cache result).
+    this.setState({ isCheckingUsername: true })
+    const checkResult = await userExistence.checkUsername(usernameToCheck)
+    this.checkedUsernames.set(usernameToCheck, checkResult)
+    if (checkResult === false) {
+      // Notify about unknown user - but only if there is internet connection,
+      // so that we don't display a scary "User not found" notification
+      // untruthfuly.
+      if (navigator.onLine) {
+        this.notifyUnknownUser(usernameToCheck)
+      }
+      this.setState({ username: '' })
+    }
+
+    this.setState({ isCheckingUsername: false })
+  }
+
+  notifyUnknownUser(username: string) {
+    notify(`${t('User not found:')} ${username}`, 'warning')
+  }
+
+  /**
+   * A generic callback for text inputs that blur out of the element when ENTER
+   * key is pressed - ensuring that the form is not submitted.
+   */
+  onInputKeyPress(evt: React.KeyboardEvent<HTMLInputElement>) {
+    if (evt.key === 'Enter') {
+      evt.currentTarget.blur()
+      evt.preventDefault() // prevent submitting form
+    }
+  }
+
+  /**
+   * Generic function for updating partial users text input
+   */
+  onPartialUsersChange(prop: PartialByUsersListName, users: string) {
+    let output = cloneDeep(this.state)
+    output = Object.assign(output, {
+      [prop]: users.split(USERNAMES_SEPARATOR).map((user) => user.trim()),
+    })
+    this.setState(output)
+  }
+
+  // We make a proxy here to avoid passing `assignablePerms` props each time
+  isAssignable(permCodename: PermissionCodename) {
+    return isAssignable(permCodename, this.props.assignablePerms)
+  }
+
+  /**
+   * Blocks submitting non-ready form.
+   */
+  isSubmitEnabled() {
+    let isAnyCheckboxChecked = false
+    for (const [, checkboxName] of recordEntries(CHECKBOX_NAMES)) {
+      if (this.state[checkboxName] === true) {
+        isAnyCheckboxChecked = true
+      }
+    }
+
+    return (
+      isAnyCheckboxChecked &&
+      isPartialByUsersValid('submissionsViewPartialByUsers', this.state) &&
+      isPartialByUsersValid('submissionsEditPartialByUsers', this.state) &&
+      isPartialByUsersValid('submissionsDeletePartialByUsers', this.state) &&
+      isPartialByUsersValid('submissionsValidatePartialByUsers', this.state) &&
+      isPartialByResponsesValid('submissionsViewPartialByResponses', this.state) &&
+      isPartialByResponsesValid('submissionsEditPartialByResponses', this.state) &&
+      isPartialByResponsesValid('submissionsDeletePartialByResponses', this.state) &&
+      isPartialByResponsesValid('submissionsValidatePartialByResponses', this.state) &&
+      !this.state.isSubmitPending &&
+      !this.state.isEditingUsername &&
+      !this.state.isCheckingUsername &&
+      this.state.username.length > 0 &&
+      // we don't allow manual setting anonymous user permissions through UI
+      this.state.username !== ANON_USERNAME
+    )
+  }
+
+  onSubmit(evt: React.FormEvent<HTMLFormElement>) {
+    evt.preventDefault()
+
+    if (!this.isSubmitEnabled()) {
+      return
+    }
+
+    const formData = getFormData(this.state, this.props.assignablePerms)
+
+    const parsedPerms = parseFormData(formData)
+
+    if (parsedPerms.length > 0) {
+      // bulk endpoint needs all other users permissions to be passed
+      const otherUserPerms = this.props.nonOwnerPerms.filter((perm) => perm.user !== buildUserUrl(formData.username))
+      this.setState({ isSubmitPending: true })
+      actions.permissions.bulkSetAssetPermissions(this.props.asset.uid, otherUserPerms.concat(parsedPerms))
+    } else {
+      // if nothing changes but user submits, just notify parent we're good
+      this.notifyParentAboutSubmitEnd(true)
+    }
+
+    return false
+  }
+
+  /**
+   * Displays UI for endabling/disabling given regular or partial permission
+   */
+  renderCheckbox(checkboxName: CheckboxNameAll) {
+    // We need to trick TypeScript here, because we don't want to refactor too
+    // much code to make it perfect
+    const disabledPropName = (checkboxName + CHECKBOX_DISABLED_SUFFIX) as keyof UserAssetPermsEditorState
+    const isDisabled = Boolean(this.state[disabledPropName])
+
+    // No specific partial permission labels needed, so using this function directly on a survey is OK
+    const checkboxLabel = getContextualPermLabel(this.props.asset.asset_type, checkboxName)
+
+    return (
+      <Checkbox
+        checked={this.state[checkboxName]}
+        disabled={isDisabled}
+        onChange={(event) => this.onCheckboxChange(checkboxName, event.currentTarget.checked)}
+        label={checkboxLabel}
+      />
+    )
+  }
+
+  /**
+   * Displays UI for enabling and typing in a list of users for given partial
+   * permissions checkbox. It uses a separator to turn the array into string and
+   * vice versa.
+   */
+  renderPartialByUsersRow(checkboxName: CheckboxNamePartialByUsers) {
+    if (this.isAssignable(CHECKBOX_PERM_PAIRS[checkboxName])) {
+      const listName = getPartialByUsersListName(checkboxName)
+      return (
+        <div className={styles.subRow}>
+          {this.renderCheckbox(checkboxName)}
+
+          {this.state[checkboxName] === true && (
+            <TextInput
+              size='md'
+              placeholder={PARTIAL_PLACEHOLDER}
+              value={this.state[listName].join(USERNAMES_SEPARATOR)}
+              onChange={(evt) => this.onPartialUsersChange(listName, evt.currentTarget.value)}
+              error={this.state[checkboxName] && this.state[listName].length === 0}
+              onKeyDown={this.onInputKeyPress.bind(this)}
+            />
+          )}
+        </div>
+      )
+    } else {
+      return null
+    }
+  }
+
+  getQuestionNameSelectOptions(): Array<ComboboxItem<string>> {
+    const output: Array<ComboboxItem<string>> = []
+    const foundAsset = assetStore.getAsset(this.props.asset.uid)
+    if (foundAsset?.content?.survey) {
+      const flatPaths = getSurveyFlatPaths(foundAsset.content?.survey, false, true)
+      for (const [, path] of recordEntries(flatPaths)) {
+        output.push({
+          value: path,
+          label: path,
+        })
+      }
+    }
+    return output
+  }
+
+  /**
+   * Displays a checkbox for enabling partial "by responses" permission editor
+   * that includes a question (name) selector and a text input for typing
+   * the value to filter by.
+   */
+  renderPartialByResponsesRow(checkboxName: CheckboxNamePartialByResponses) {
+    if (this.isAssignable(CHECKBOX_PERM_PAIRS[checkboxName])) {
+      const questionProp = getPartialByResponsesQuestionName(checkboxName)
+      const valueProp = getPartialByResponsesValueName(checkboxName)
+
+      return (
+        <div className={styles.subRow}>
+          {this.renderCheckbox(checkboxName)}
+
+          {this.state[checkboxName] === true && (
+            <div className={styles.byResponsesInputs}>
+              <span className={styles.questionSelectWrapper}>
+                <Select
+                  size='sm'
+                  clearable
+                  data={this.getQuestionNameSelectOptions()}
+                  value={this.state[questionProp]}
+                  onChange={(newSelectedOption) => {
+                    // Update state object in non mutable way
+                    let output = cloneDeep(this.state)
+                    output = Object.assign(output, {
+                      [questionProp]: newSelectedOption,
+                    })
+                    this.setState(output)
+                  }}
+                />
+              </span>
+
+              {/* We display an equals character between elements here :) */}
+              <AriaText uiText='=' screenReaderText={t('equals')} />
+
+              <span className={styles.valueInputWrapper}>
+                <TextInput
+                  value={this.state[valueProp]}
+                  size='sm'
+                  onChange={(evt) => {
+                    // Update state object in non mutable way
+                    let output = cloneDeep(this.state)
+                    output = Object.assign(output, {
+                      [valueProp]: evt.currentTarget.value,
+                    })
+                    this.setState(output)
+                  }}
+                />
+              </span>
+
+              <ButtonNew
+                variant='transparent'
+                size='md'
+                onClick={() => {
+                  // Update state object in non mutable way
+                  let output = cloneDeep(this.state)
+                  output = Object.assign(output, {
+                    [questionProp]: null,
+                    [valueProp]: '',
+                  })
+                  this.setState(output)
+                }}
+              >
+                {t('Reset changes')}
+              </ButtonNew>
+            </div>
+          )}
+        </div>
+      )
+    } else {
+      return null
+    }
+  }
+
+  render() {
+    const isNew = typeof this.props.username === 'undefined'
+
+    return (
+      <form
+        onSubmit={this.onSubmit.bind(this)}
+        style={this.state.isSubmitPending ? { pointerEvents: 'none', opacity: 0.8 } : undefined}
+      >
+        {isNew && (
+          // don't display username editor when editing existing user
+          <div className={styles.row}>
+            <TextInput
+              placeholder={t('username')}
+              value={this.state.username}
+              onChange={(evt) => this.onUsernameChange(evt.currentTarget.value)}
+              onBlur={this.onUsernameChangeEnd.bind(this)}
+              onKeyDown={this.onInputKeyPress.bind(this)}
+              error={!this.state.isUsernamePristine && this.state.username.length === 0}
+            />
+          </div>
+        )}
+
+        <div className={styles.row}>
+          {this.isAssignable('view_asset') && this.renderCheckbox('formView')}
+
+          {this.isAssignable('change_asset') && this.renderCheckbox('formEdit')}
+
+          {this.isAssignable('view_submissions') && this.renderCheckbox('submissionsView')}
+          {this.renderPartialByUsersRow('submissionsViewPartialByUsers')}
+          {this.renderPartialByResponsesRow('submissionsViewPartialByResponses')}
+
+          {this.isAssignable('add_submissions') && this.renderCheckbox('submissionsAdd')}
+
+          {this.isAssignable('change_submissions') && this.renderCheckbox('submissionsEdit')}
+          {this.renderPartialByUsersRow('submissionsEditPartialByUsers')}
+          {this.renderPartialByResponsesRow('submissionsEditPartialByResponses')}
+
+          {this.isAssignable('validate_submissions') && this.renderCheckbox('submissionsValidate')}
+          {this.renderPartialByUsersRow('submissionsValidatePartialByUsers')}
+          {this.renderPartialByResponsesRow('submissionsValidatePartialByResponses')}
+
+          {this.isAssignable('delete_submissions') && this.renderCheckbox('submissionsDelete')}
+          {this.renderPartialByUsersRow('submissionsDeletePartialByUsers')}
+          {this.renderPartialByResponsesRow('submissionsDeletePartialByResponses')}
+
+          {this.isAssignable('manage_asset') && this.renderCheckbox('formManage')}
+        </div>
+
+        <div className={styles.row}>
+          <ButtonNew type='submit' size='md' disabled={!this.isSubmitEnabled()} loading={this.state.isSubmitPending}>
+            {isNew ? t('Grant permissions') : t('Update permissions')}
+          </ButtonNew>
+        </div>
+      </form>
+    )
+  }
+}

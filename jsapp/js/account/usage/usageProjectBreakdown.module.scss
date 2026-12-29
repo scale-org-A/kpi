@@ -1,0 +1,35 @@
+@use 'scss/colors';
+
+.root {
+  width: auto;
+  // Added padding to ensure no highlight clipping of the search input
+  padding: 15px 10px 40px 10px;
+  height: 100%;
+  overflow-x: auto;
+}
+
+.intervalBanner {
+  background-color: colors.$kobo-bg-blue;
+  display: flex;
+  padding: 0 2%;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 75px;
+  border-radius: 0.5em;
+  margin: 2% 0%;
+}
+
+.intervalBannerContent {
+  display: flex;
+  align-items: center;
+  flex-basis: 100%;
+}
+
+.intervalBannerText {
+  padding: 2%;
+}
+
+.link {
+  color: colors.$kobo-dark-blue;
+  font-weight: 600;
+}

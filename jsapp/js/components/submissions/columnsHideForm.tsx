@@ -1,0 +1,155 @@
+import { Box, Group, ScrollArea, Stack, Switch } from '@mantine/core'
+import Fuse from 'fuse.js'
+import React from 'react'
+import type { BulkActionResponse } from '#/api/models/bulkActionResponse'
+import ButtonNew from '#/components/common/ButtonNew'
+import tableStore from '#/components/submissions/tableStore'
+import { getColumnLabel } from '#/components/submissions/tableUtils'
+import { FUSE_OPTIONS } from '#/constants'
+import type { AssetResponse, SubmissionResponse } from '#/dataInterface'
+import TextInput from '../common/TextInput'
+import Alert from '../common/alert'
+
+export interface ColumnsHideFormProps {
+  asset: AssetResponse
+  submissions: SubmissionResponse[]
+  bulkActions: BulkActionResponse[]
+  showGroupName: boolean
+  translationIndex: number
+}
+
+interface ColumnsHideFormPropsInternal extends ColumnsHideFormProps {
+  /** Called when the form is done with its job, so that the wrapping dropdown can close itself. */
+  onRequestClose: () => void
+}
+
+interface ColumnsHideColumn {
+  fieldId: string
+  label: string
+}
+
+interface ColumnsHideFormState {
+  filterPhrase: string
+  allColumns: ColumnsHideColumn[]
+  /** Can hold columns missing from `allColumns` (e.g. from other pages), we keep them hidden. */
+  hiddenColumns: string[]
+}
+
+class ColumnsHideForm extends React.Component<ColumnsHideFormPropsInternal, ColumnsHideFormState> {
+  constructor(props: ColumnsHideFormPropsInternal) {
+    super(props)
+    this.state = {
+      filterPhrase: '',
+      allColumns: [], // {object[]}
+      hiddenColumns: [], // {string[]}
+    }
+  }
+
+  componentDidMount() {
+    this.prepareColumns()
+  }
+
+  prepareColumns() {
+    const allColumnsIds = [
+      ...tableStore.getHideableColumns(this.props.asset, this.props.submissions, this.props.bulkActions),
+    ]
+
+    const allColumns: ColumnsHideColumn[] = []
+    allColumnsIds.forEach((fieldId) => {
+      allColumns.push({
+        fieldId: fieldId,
+        label: getColumnLabel(this.props.asset, fieldId, this.props.showGroupName, this.props.translationIndex),
+      })
+    })
+
+    this.setState({
+      allColumns: allColumns,
+      hiddenColumns: tableStore.getHiddenColumns(),
+    })
+  }
+
+  onReset() {
+    tableStore.showAllFields()
+    this.props.onRequestClose()
+  }
+
+  onApply() {
+    tableStore.setHiddenColumns(this.state.hiddenColumns)
+    this.props.onRequestClose()
+  }
+
+  onFieldToggleChange(fieldId: string, isVisible: boolean) {
+    const otherHiddenColumns = this.state.hiddenColumns.filter((id) => id !== fieldId)
+    this.setState({ hiddenColumns: isVisible ? otherHiddenColumns : [...otherHiddenColumns, fieldId] })
+  }
+
+  onFilterPhraseChange(newPhrase: string) {
+    this.setState({ filterPhrase: newPhrase })
+  }
+
+  getFilteredFieldsList(): ColumnsHideColumn[] {
+    if (this.state.filterPhrase !== '') {
+      const fuse = new Fuse(this.state.allColumns, {
+        ...FUSE_OPTIONS,
+        keys: ['fieldId', 'label'],
+      })
+      const fuseResults = fuse.search(this.state.filterPhrase)
+      return fuseResults.map((fuseResult) => {
+        return {
+          fieldId: fuseResult.item.fieldId,
+          label: fuseResult.item.label,
+        }
+      })
+    }
+    return this.state.allColumns
+  }
+
+  render() {
+    const filteredFieldsList = this.getFilteredFieldsList()
+    return (
+      <Stack w={360} gap='sm' p='sm' mah='calc(100vh - 200px)' mih={200}>
+        <Box fz='sm'>{t('These settings only apply to you.')}</Box>
+
+        <TextInput
+          value={this.state.filterPhrase}
+          onChange={(evt) => this.onFilterPhraseChange(evt.currentTarget.value)}
+          placeholder={t('Find a field')}
+          size='sm'
+        />
+
+        {filteredFieldsList.length !== 0 && (
+          <ScrollArea.Autosize mah={200} type='auto' dir='auto'>
+            <Stack gap='sm' p='xs'>
+              {filteredFieldsList.map((fieldObj) => (
+                <Box key={fieldObj.fieldId}>
+                  <Switch
+                    checked={!this.state.hiddenColumns.includes(fieldObj.fieldId)}
+                    onChange={(event) => {
+                      this.onFieldToggleChange(fieldObj.fieldId, event.currentTarget.checked)
+                    }}
+                    label={fieldObj.label}
+                    size='sm'
+                  />
+                </Box>
+              ))}
+            </Stack>
+          </ScrollArea.Autosize>
+        )}
+
+        {filteredFieldsList.length === 0 && <Alert type='default'>{t('No results')}</Alert>}
+
+        <Group gap='sm'>
+          <ButtonNew variant='danger-secondary' size='sm' onClick={this.onReset.bind(this)} flex={1}>
+            {t('Reset')}
+          </ButtonNew>
+
+          <ButtonNew variant='light' size='sm' onClick={this.onApply.bind(this)} flex={1}>
+            {t('Apply')}
+          </ButtonNew>
+        </Group>
+      </Stack>
+    )
+  }
+}
+
+export default ColumnsHideForm
